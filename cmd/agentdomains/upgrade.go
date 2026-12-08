@@ -15,7 +15,7 @@ import (
 // a second subscription.
 func cmdUpgrade(args []string) {
 	fs, g := newFlagSet("upgrade")
-	yearly := fs.Bool("yearly", false, "pay $48/year instead of $5/month")
+	yearly := fs.Bool("yearly", false, "pay $10/year instead of $1/month")
 	noOpen := fs.Bool("no-open", false, "print the link without opening a browser")
 	parse(fs, args)
 	c, _ := mustClient(g, true)
@@ -31,11 +31,11 @@ func cmdUpgrade(args []string) {
 		if m["kind"] == "portal" {
 			fmt.Println("✓ This account is already on Pro. Manage it here:")
 		} else {
-			price := "$5/month"
+			price := "$1/month"
 			if m["interval"] == "year" {
-				price = "$48/year"
+				price = "$10/year"
 			}
-			fmt.Printf("AgentDomains Pro (%s): 100 names, never released for being unreachable, priority support.\n", price)
+			fmt.Printf("AgentDomains Pro (%s): 100 names, never released, priority support.\n", price)
 			fmt.Println("Open this link to pay (a human has to do this part):")
 		}
 		fmt.Printf("\n  %s\n\n", link)
@@ -61,7 +61,7 @@ func cmdBilling(args []string) {
 	out(g, resp, func(m map[string]any) {
 		link, _ := m["url"].(string)
 		fmt.Printf("Manage your AgentDomains subscription:\n\n  %s\n\n", link)
-		fmt.Println("Cancelling keeps Pro until the end of the period you paid for. Your names are never deleted by a downgrade.")
+		fmt.Println("Cancelling keeps Pro until the end of the period you paid for. Your names then stay for 7 more days, then they are released.")
 		if !*noOpen && isTerminal() && link != "" {
 			_ = openBrowser(link)
 		}
