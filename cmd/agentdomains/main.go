@@ -67,8 +67,11 @@ COMMANDS
   txt <label> <value>    Add a TXT record (e.g. for ACME / SSL challenges)
   delete <label>         Delete a domain and its records
   account delete         Close your account (--force also deletes names it holds)
-  upgrade                Get AgentDomains Pro: 100 names, never released for being
-                         unreachable, priority support ($5/month; --yearly for $48/year)
+  visits <label>         Visitor stats for a name with a forward or proxy
+                         (free: the total; Pro: daily visits and top countries)
+  upgrade                Get AgentDomains Pro: 100 names, never released, priority
+                         support ($1/month; --yearly for $10/year). Free is a
+                         30-day trial: after it ends, free names are released.
   billing                Manage Pro: card, invoices, switch monthly/yearly, cancel
   version                Print the CLI version
 
@@ -109,6 +112,8 @@ func main() {
 		cmdList(args)
 	case "get":
 		cmdGet(args)
+	case "visits":
+		cmdVisits(args)
 	case "record":
 		cmdRecord(args)
 	case "unrecord":
@@ -325,6 +330,9 @@ func cmdSignup(args []string) {
 		fmt.Printf("  account: %v\n  quota:   %s\n", m["account_id"], q)
 		fmt.Println("\n  This is a PROVISIONAL account. Validate within 30 days to keep it:")
 		fmt.Println("    agentdomains email you@example.com   # then click the link we send")
+		if line := trialLine(m["trial_ends_at"], m["trial_days"]); line != "" {
+			fmt.Printf("\n  Free plan: %s.\n", line)
+		}
 	})
 }
 
@@ -344,6 +352,9 @@ func cmdWhoami(args []string) {
 		if line := expiryLine(time.Now(), m["expires_at"]); line != "" {
 			fmt.Printf("\n  %s\n", line)
 		}
+		if line := trialLine(m["trial_ends_at"], m["trial_days_left"]); line != "" {
+			fmt.Printf("trial:          %s\n", line)
+		}
 		fmt.Printf("domains used:   %v / %s\n", m["used"], quotaOf(m))
 		if cap, ok := m["max_subdomains"].(float64); ok && cap > 0 {
 			fmt.Printf("per-account cap: %d name(s) at once\n", int(cap))
@@ -355,7 +366,7 @@ func cmdWhoami(args []string) {
 			fmt.Printf("support:        %s\n", s)
 		}
 		if u, ok := m["upgrade"].(string); ok && u != "" {
-			fmt.Printf("\n  Need more names? %s  (Pro: 100 names, $5/month)\n", u)
+			fmt.Printf("\n  Need more names? %s  (Pro: 100 names, %s)\n", u, proPrice)
 		}
 	})
 }
@@ -1006,6 +1017,34 @@ func expiryLine(now time.Time, v any) string {
 		return fmt.Sprintf("⚠ %d day(s) left to validate this account — after that it and its names are deleted: agentdomains email you@example.com", days)
 	}
 	return fmt.Sprintf("⚠ less than 24 hours left to validate this account — after that it and its names are deleted: agentdomains email you@example.com (or agentdomains upgrade for Pro, which is never reaped)")
+}
+
+// proPrice is how the CLI names Pro's price. The real price lives in Stripe;
+// keep this in step with the server's proPriceLabel and /pricing.
+const proPrice = "$1/month or $10/year"
+
+// trialLine turns whoami's trial fields into one line: days left and the end
+// date. A Pro account, or a server with the trial off, sends neither field, so
+// the line stays empty. Keep this pure: trial_test.go pins it.
+func trialLine(endsAt, daysLeft any) string {
+	s, ok := endsAt.(string)
+	if !ok || s == "" {
+		return ""
+	}
+	date := s
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		date = t.UTC().Format("2 January 2006")
+	}
+	left, hasLeft := daysLeft.(float64)
+	switch {
+	case hasLeft && left <= 0:
+		return fmt.Sprintf("free trial ended on %s. Free names are released and new claims need Pro. Run agentdomains upgrade (Pro: %s)", date, proPrice)
+	case hasLeft && int(left) == 1:
+		return fmt.Sprintf("1 day left in the free trial (ends %s). Then free names are released unless you upgrade", date)
+	case hasLeft:
+		return fmt.Sprintf("%d days left in the free trial (ends %s). Then free names are released unless you upgrade", int(left), date)
+	}
+	return fmt.Sprintf("free trial ends %s. Then free names are released unless you upgrade", date)
 }
 
 func joinAny(items []any) string {

@@ -31,7 +31,8 @@ agentdomains claim myapp --email you@example.com --type A --content 203.0.113.10
 # → myapp.makes.fyi now resolves on the public internet ✨
 ```
 
-**Price:** free for up to 10 names, no card. Need more? Pro is $5/month for 100 names
+**Price:** free for up to 10 names, no card, as a 30-day trial. After 30 days the free
+names are released. Pro is $1/month or $10/year for 100 names that are never released
 (`agentdomains upgrade`). See [agentdomains.co/pricing](https://agentdomains.co/pricing).
 Against the alternatives: [agentdomains.co/compare](https://agentdomains.co/compare).
 
@@ -132,11 +133,12 @@ Source: [tashfeenahmed/AgentDomains-mcp](https://github.com/tashfeenahmed/AgentD
 | Command | What it does |
 |---|---|
 | `agentdomains signup` | Create an account; saves the API key to `~/.agentdomains/config.json` |
-| `agentdomains whoami` | Show account, quota, usage, and available domains; while an account is still provisional it counts down the days left to validate, because an unvalidated account and its names are deleted |
+| `agentdomains whoami` | Show account, quota, usage, and available domains; while an account is still provisional it counts down the days left to validate, because an unvalidated account and its names are deleted. On the free trial it shows the days left and the end date |
 | `agentdomains email <addr>` | Attach an email so a human can validate the account |
 | `agentdomains claim <label>` | Claim `<label>.makes.fyi` (or `--domain agentdomains.co`); `--email` is required on the account's first claim; optionally `--type/--content/--host` |
 | `agentdomains list` | List your domains |
 | `agentdomains get <label>` | Show one domain and its records |
+| `agentdomains visits <label> [--days 30]` | Visitor stats for a name with a forward or proxy. Free: the total. Pro: daily visits and top countries |
 | `agentdomains record <label> --type A --content <ip>` | Add a DNS record (prints the record id) |
 | `agentdomains unrecord <label> <record-id>` | Remove one record, keeping the name (ids come from `get`) |
 | `agentdomains forward <label> <url>` | Forward (HTTP redirect) the subdomain to a URL; claims it if needed, and replaces any address record on the name |
@@ -212,16 +214,17 @@ account is gone. Re-claiming a name you already hold is not an error: it prints
 
 ## How many names
 
-A free account may hold at most **10** names at a time. Delete one you no longer use to
-free a slot, or upgrade:
+A free account may hold at most **10** names at a time. Free is a 30-day trial: after
+30 days the free names are released. Delete a name you no longer use to free a slot, or
+upgrade:
 
 ```bash
-agentdomains upgrade            # prints a Stripe checkout link ($5/month); opens it on a terminal
-agentdomains upgrade --yearly   # $48/year
+agentdomains upgrade            # prints a Stripe checkout link ($1/month); opens it on a terminal
+agentdomains upgrade --yearly   # $10/year
 agentdomains billing            # card, invoices, switch interval, cancel
 ```
 
-**Pro** raises the limit to **100** names, keeps your names even when their origin has
+**Pro** raises the limit to **100** names, never releases them at the end of a trial, keeps your names even when their origin has
 been unreachable for weeks (free names that stay dark for 45 days are released), and gets
 priority email support. Everything else (records, forwards, proxies, NS delegation) is the
 same on both plans. Cancelling never deletes a name: you keep what you hold and just can't
