@@ -227,8 +227,8 @@ agentdomains billing            # card, invoices, switch interval, cancel
 **Pro** raises the limit to **100** names, never releases them at the end of a trial, keeps your names even when their origin has
 been unreachable for weeks (free names that stay dark for 45 days are released), and gets
 priority email support. Everything else (records, forwards, proxies, NS delegation) is the
-same on both plans. Cancelling never deletes a name: you keep what you hold and just can't
-add past the free limit. `whoami` shows your plan.
+same on both plans. If you cancel Pro, your names stay for 7 days after the paid period
+ends, then they are released. `whoami` shows your plan.
 
 Accounts whose email is never confirmed, and the names on them, are deleted after 30 days.
 

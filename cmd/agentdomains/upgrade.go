@@ -61,7 +61,7 @@ func cmdBilling(args []string) {
 	out(g, resp, func(m map[string]any) {
 		link, _ := m["url"].(string)
 		fmt.Printf("Manage your AgentDomains subscription:\n\n  %s\n\n", link)
-		fmt.Println("Cancelling keeps Pro until the end of the period you paid for. Your names are never deleted by a downgrade.")
+		fmt.Println("Cancelling keeps Pro until the end of the period you paid for. Your names then stay for 7 more days, then they are released.")
 		if !*noOpen && isTerminal() && link != "" {
 			_ = openBrowser(link)
 		}
