@@ -104,7 +104,7 @@ func TestAPIHint(t *testing.T) {
 }
 
 // TestNameNotFoundHint: without --domain the server searched every domain, so
-// no domain is suggested; with one, the hint names the OTHER domain.
+// no domain is suggested; with one, the hint names the OTHER domains.
 func TestNameNotFoundHint(t *testing.T) {
 	tests := []struct {
 		domain, want, notWant string
@@ -112,6 +112,8 @@ func TestNameNotFoundHint(t *testing.T) {
 		{"", "agentdomains list", "--domain"},
 		{"makes.fyi", "--domain agentdomains.co", "--domain makes.fyi"},
 		{"agentdomains.co", "--domain makes.fyi", "--domain agentdomains.co"},
+		{"fa.fyi", "--domain makes.fyi or --domain agentdomains.co", "--domain fa.fyi"},
+		{"makes.fyi", "--domain fa.fyi", "--domain makes.fyi"},
 		{"example.com", "agentdomains list", "--domain"},
 	}
 	for _, tt := range tests {
