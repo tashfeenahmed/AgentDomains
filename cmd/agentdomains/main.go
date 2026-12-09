@@ -1,5 +1,5 @@
 // Command agentdomains is the CLI for AgentDomains: free domains for the sites
-// and APIs AI agents build. Names live under makes.fyi or agentdomains.co.
+// and APIs AI agents build. Names live under makes.fyi, agentdomains.co or fa.fyi.
 package main
 
 import (
@@ -78,7 +78,7 @@ COMMANDS
 GLOBAL FLAGS
   --json                 Emit raw JSON (ideal for agents/scripts)
   --api-url <url>        Override API endpoint (default: https://api.agentdomains.co)
-  --domain <domain>      Which domain to act under: makes.fyi or agentdomains.co
+  --domain <domain>      Which domain to act under: makes.fyi, agentdomains.co or fa.fyi
                          (default: makes.fyi)
 
 Run "agentdomains <command> -h" for command-specific flags.`
@@ -158,7 +158,7 @@ func newFlagSet(name string) (*flag.FlagSet, *globals) {
 	g := &globals{}
 	fs.BoolVar(&g.json, "json", false, "emit raw JSON")
 	fs.StringVar(&g.apiURL, "api-url", "", "override API endpoint")
-	fs.StringVar(&g.domain, "domain", "", "domain to act under (makes.fyi or agentdomains.co)")
+	fs.StringVar(&g.domain, "domain", "", "domain to act under (makes.fyi, agentdomains.co or fa.fyi)")
 	return fs, g
 }
 
@@ -275,23 +275,35 @@ func apiHint(api *client.APIError, notFound string) string {
 
 // nameNotFoundHint is the 404 hint for a name lookup. Without --domain the
 // server already searched every domain, so there is nowhere else to point;
-// with --domain, the name may live under the other one.
+// with --domain, the name may live under one of the others.
 func nameNotFoundHint(domain string) string {
 	h := "`agentdomains list` shows the names you hold"
-	if other := otherDomain(domain); other != "" {
-		h += fmt.Sprintf(" — or it may be under --domain %s", other)
+	if others := otherDomains(domain); len(others) > 0 {
+		h += " — or it may be under --domain " + strings.Join(others, " or --domain ")
 	}
 	return h
 }
 
-func otherDomain(domain string) string {
-	switch strings.ToLower(strings.TrimSpace(domain)) {
-	case "makes.fyi":
-		return "agentdomains.co"
-	case "agentdomains.co":
-		return "makes.fyi"
+// knownDomains are the domains names can be claimed under.
+var knownDomains = []string{"makes.fyi", "agentdomains.co", "fa.fyi"}
+
+// otherDomains lists the known domains other than domain, or nil when domain
+// is not one of them.
+func otherDomains(domain string) []string {
+	d := strings.ToLower(strings.TrimSpace(domain))
+	var out []string
+	found := false
+	for _, k := range knownDomains {
+		if k == d {
+			found = true
+			continue
+		}
+		out = append(out, k)
 	}
-	return ""
+	if !found {
+		return nil
+	}
+	return out
 }
 
 // out prints either raw JSON (when --json) or a human line via the formatter.
