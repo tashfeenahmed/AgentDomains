@@ -63,3 +63,30 @@ func TestUserAgentOnRequestWithBody(t *testing.T) {
 		t.Errorf("Authorization = %q, want %q", auth, want)
 	}
 }
+
+func TestDoesNotFollowRedirects(t *testing.T) {
+	followed := false
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		followed = true
+		w.Write([]byte(`{}`))
+	}))
+	defer target.Close()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusFound)
+	}))
+	defer srv.Close()
+
+	c := New(srv.URL, "adom_secret", "v0.1.3")
+	err := c.Do("POST", "/v1/subdomains", map[string]any{"label": "x"}, nil)
+	if err == nil {
+		t.Fatal("expected error on 302 redirect, got nil")
+	}
+	if followed {
+		t.Fatal("client followed redirect instead of returning 302 error")
+	}
+	apiErr, ok := err.(*APIError)
+	if !ok || apiErr.Status != http.StatusFound {
+		t.Fatalf("err = %v, want *APIError with status 302", err)
+	}
+}
