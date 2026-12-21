@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -46,9 +47,10 @@ func New(baseURL, apiKey, version string) *Client {
 // worth retrying. Keeping the whole body lets a command say something better
 // than the raw message.
 type APIError struct {
-	Status  int
-	Message string
-	Body    map[string]any
+	Status     int
+	Message    string
+	Body       map[string]any
+	RetryAfter int // seconds parsed from HTTP Retry-After header when numeric
 }
 
 func (e *APIError) Error() string { return e.Message }
@@ -77,7 +79,9 @@ func (c *Client) Do(method, path string, body any, out any) error {
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
-	req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.Header.Set("User-Agent", c.userAgent)
 
 	resp, err := c.http.Do(req)
@@ -89,6 +93,11 @@ func (c *Client) Do(method, path string, body any, out any) error {
 
 	if resp.StatusCode >= 300 {
 		apiErr := &APIError{Status: resp.StatusCode, Body: map[string]any{}}
+		if ra := strings.TrimSpace(resp.Header.Get("Retry-After")); ra != "" {
+			if secs, err := strconv.Atoi(ra); err == nil && secs > 0 {
+				apiErr.RetryAfter = secs
+			}
+		}
 		_ = json.Unmarshal(raw, &apiErr.Body)
 		if msg, ok := apiErr.Body["error"].(string); ok && msg != "" {
 			apiErr.Message = msg
