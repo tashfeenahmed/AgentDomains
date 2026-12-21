@@ -19,6 +19,9 @@ func cmdVisits(args []string) {
 	if len(pos) < 1 {
 		fail("usage: agentdomains visits <label> [--days 30] [--domain makes.fyi]")
 	}
+	if *days < 0 {
+		fail("--days must be a positive number of days")
+	}
 	c, _ := mustClient(g, true)
 	var resp map[string]any
 	checkName(c.Do("GET", visitsPath(pos[0], g, *days), nil, &resp), g)

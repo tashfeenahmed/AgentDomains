@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 )
 
 // cmdUpgrade asks the API for a Stripe Checkout link for AgentDomains Pro and
@@ -75,17 +77,38 @@ func isTerminal() bool {
 	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
 
+// validateBrowserURL ensures only http(s) URLs with a host are handed to the
+// OS URL opener, preventing file://, custom URI schemes, or leading-dash flags.
+func validateBrowserURL(raw string) (string, error) {
+	link := strings.TrimSpace(raw)
+	u, err := url.Parse(link)
+	if err != nil {
+		return "", fmt.Errorf("invalid browser URL: %w", err)
+	}
+	if u.Scheme != "https" && u.Scheme != "http" {
+		return "", fmt.Errorf("refusing to open non-http(s) URL scheme %q", u.Scheme)
+	}
+	if u.Host == "" || u.Hostname() == "" {
+		return "", fmt.Errorf("refusing to open URL without a host")
+	}
+	return u.String(), nil
+}
+
 // openBrowser opens a URL with the platform's default handler. Failure is
 // harmless: the link has already been printed.
 func openBrowser(link string) error {
+	safe, err := validateBrowserURL(link)
+	if err != nil {
+		return err
+	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("open", link)
+		cmd = exec.Command("open", safe)
 	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", link)
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", safe)
 	default:
-		cmd = exec.Command("xdg-open", link)
+		cmd = exec.Command("xdg-open", safe)
 	}
 	return cmd.Start()
 }
