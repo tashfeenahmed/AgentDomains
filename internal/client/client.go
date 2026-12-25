@@ -36,7 +36,12 @@ func New(baseURL, apiKey, version string) *Client {
 		baseURL:   strings.TrimRight(baseURL, "/"),
 		apiKey:    apiKey,
 		userAgent: product + "/" + version,
-		http:      &http.Client{Timeout: 20 * time.Second},
+		http: &http.Client{
+			Timeout: 20 * time.Second,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
 	}
 }
 
@@ -67,7 +72,10 @@ func (e *APIError) Flag(name string) (value, present bool) {
 func (c *Client) Do(method, path string, body any, out any) error {
 	var rdr io.Reader
 	if body != nil {
-		b, _ := json.Marshal(body)
+		b, err := json.Marshal(body)
+		if err != nil {
+			return fmt.Errorf("marshal request body: %w", err)
+		}
 		rdr = bytes.NewReader(b)
 	}
 	req, err := http.NewRequest(method, c.baseURL+path, rdr)
@@ -85,7 +93,10 @@ func (c *Client) Do(method, path string, body any, out any) error {
 		return fmt.Errorf("cannot reach AgentDomains API at %s: %w", c.baseURL, err)
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("read response from AgentDomains API: %w", err)
+	}
 
 	if resp.StatusCode >= 300 {
 		apiErr := &APIError{Status: resp.StatusCode, Body: map[string]any{}}

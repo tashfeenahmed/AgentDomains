@@ -167,6 +167,14 @@ func newFlagSet(name string) (*flag.FlagSet, *globals) {
 // positional each round until only flags remain. Returns the positionals.
 func parse(fs *flag.FlagSet, args []string) []string {
 	var pos []string
+	var afterTerm []string
+	for i, a := range args {
+		if a == "--" {
+			afterTerm = args[i+1:]
+			args = args[:i]
+			break
+		}
+	}
 	for {
 		_ = fs.Parse(args)
 		if fs.NArg() == 0 {
@@ -175,7 +183,7 @@ func parse(fs *flag.FlagSet, args []string) []string {
 		pos = append(pos, fs.Arg(0))
 		args = fs.Args()[1:]
 	}
-	return pos
+	return append(pos, afterTerm...)
 }
 
 // resourcePath builds /v1/subdomains/<label>[?domain=...] for the {label}
@@ -196,9 +204,13 @@ func mustClient(g *globals, needKey bool) (*client.Client, config.Config) {
 	if needKey && cfg.APIKey == "" {
 		fail("no API key found — run `agentdomains signup` first (or set AGENTDOMAINS_API_KEY)")
 	}
+	apiKey := ""
+	if needKey {
+		apiKey = cfg.APIKey
+	}
 	// cliVersion also names the client in the User-Agent, so `agentdomains
 	// version` and what the API sees can never disagree.
-	return client.New(cfg.APIURL, cfg.APIKey, cliVersion()), cfg
+	return client.New(cfg.APIURL, apiKey, cliVersion()), cfg
 }
 
 func fail(msg string) {
