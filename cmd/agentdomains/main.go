@@ -348,7 +348,9 @@ func cmdSignup(args []string) {
 	var resp map[string]any
 	check(c.Do("POST", "/v1/signup", nil, &resp))
 
-	if key, ok := resp["api_key"].(string); ok && key != "" {
+	key, _ := resp["api_key"].(string)
+	var saveErr error
+	if key != "" {
 		// Keep default/existing APIURL when a one-off --api flag was passed so a
 		// staging signup does not break subsequent production CLI invocations.
 		saveCfg := cfg
@@ -359,10 +361,22 @@ func cmdSignup(args []string) {
 		if id, ok := resp["account_id"].(string); ok && id != "" {
 			saveCfg.AccountID = id
 		}
-		check(config.Save(saveCfg))
+		// The account exists by now and the API shows its key only once, so a
+		// home folder that can't be written (a sandbox, a read-only container)
+		// must not end the command here: the key would be lost.
+		if saveErr = config.Save(saveCfg); saveErr != nil {
+			fmt.Fprintf(os.Stderr, "warning: could not save the API key (%v).\n"+
+				"  This is the only time it is shown. Keep it, and set it before the next command:\n"+
+				"    export AGENTDOMAINS_API_KEY=%s\n"+
+				"  Do not sign up again: that makes a second, empty account.\n", saveErr, key)
+		}
 	}
 	out(g, resp, func(m map[string]any) {
-		fmt.Println("✓ Account created. API key saved to ~/.agentdomains/config.json")
+		if saveErr != nil {
+			fmt.Printf("✓ Account created. API key (NOT saved): %s\n", key)
+		} else {
+			fmt.Println("✓ Account created. API key saved to ~/.agentdomains/config.json")
+		}
 		q := quotaText(m["quota"])
 		if q != "unlimited" {
 			q += " domain(s)"
