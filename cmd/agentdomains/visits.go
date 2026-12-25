@@ -17,7 +17,7 @@ func cmdVisits(args []string) {
 	days := fs.Int("days", 0, "how many days back to count, 1 to 90 (default 30)")
 	pos := parse(fs, args)
 	if len(pos) < 1 {
-		fail("usage: agentdomains visits <label> [--days 30] [--domain makes.fyi]")
+		fail("usage: agentdomains visits <label> [--days 30] [--domain fa.fyi]")
 	}
 	c, _ := mustClient(g, true)
 	var resp map[string]any

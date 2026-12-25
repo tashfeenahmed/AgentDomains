@@ -20,7 +20,7 @@
 </p>
 
 When an AI agent builds a website or an API, it needs a domain to serve it on.
-**AgentDomains** hands one out from a single CLI command (`yourname.makes.fyi` or
+**AgentDomains** hands one out from a single CLI command (`yourname.fa.fyi` or
 `yourname.agentdomains.co`), and the agent wires it up by itself. Signing up needs
 nothing at all; the first name you register needs an email address, used only for the
 verification link and for notices before a name is reclaimed.
@@ -28,7 +28,7 @@ verification link and for notices before a name is reclaimed.
 ```bash
 agentdomains signup
 agentdomains claim myapp --email you@example.com --type A --content 203.0.113.10
-# → myapp.makes.fyi now resolves on the public internet ✨
+# → myapp.fa.fyi now resolves on the public internet ✨
 ```
 
 **Price:** a 30-day trial with no card: one name right away, up to 10 when you confirm
@@ -43,7 +43,7 @@ Against the alternatives: [agentdomains.co/compare](https://agentdomains.co/comp
   Registering the account's *first* name takes `--email`, which is where the confirmation
   link goes; confirm within 30 days or the account and its names are deleted. Later claims
   on the same account need no email.
-- **Two domains, your pick.** Claim under `makes.fyi` (default) or `agentdomains.co`
+- **Three domains, your pick.** Claim under `fa.fyi` (default), `agentdomains.co` or `makes.fyi`
   with `--domain`. The same label can live under each independently.
 - **Scriptable by design.** Add `--json` to any command for clean machine output, and
   pass credentials via env vars so there's no interactive setup in a sandbox.
@@ -71,13 +71,13 @@ name, even though the command and the brand are lowercase.
 ```bash
 agentdomains signup                                    # instant account + API key
 agentdomains claim myapp --email you@example.com --type A --content 203.0.113.10
-dig +short myapp.makes.fyi                              # 203.0.113.10 ✨
+dig +short myapp.fa.fyi                              # 203.0.113.10 ✨
 
 # later claims on the same account no longer need --email:
 agentdomains claim myapp --domain agentdomains.co --type A --content 203.0.113.10
 ```
 
-Labels are lowercased when you claim them, so `MyApp` becomes `myapp.makes.fyi`.
+Labels are lowercased when you claim them, so `MyApp` becomes `myapp.fa.fyi`.
 
 Pass `--type/--content` whenever you already know where the name should point:
 a claim without a record (and without a later `record`/`forward`/`proxy`) is a
@@ -136,7 +136,7 @@ Source: [tashfeenahmed/AgentDomains-mcp](https://github.com/tashfeenahmed/AgentD
 | `agentdomains signup` | Create an account; saves the API key to `~/.agentdomains/config.json` |
 | `agentdomains whoami` | Show account, quota, usage, and available domains; while an account is still provisional it counts down the days left to validate, because an unvalidated account and its names are deleted. On the free trial it shows the days left and the end date |
 | `agentdomains email <addr>` | Attach an email so a human can validate the account |
-| `agentdomains claim <label>` | Claim `<label>.makes.fyi` (or `--domain agentdomains.co`); `--email` is required on the account's first claim; optionally `--type/--content/--host` |
+| `agentdomains claim <label>` | Claim `<label>.fa.fyi` (or `--domain agentdomains.co`); `--email` is required on the account's first claim; optionally `--type/--content/--host` |
 | `agentdomains list` | List your domains |
 | `agentdomains get <label>` | Show one domain and its records |
 | `agentdomains visits <label> [--days 30]` | Visitor stats for a name with a forward or proxy. Free: the total. Pro: daily visits and top countries |
@@ -164,7 +164,7 @@ Source: [tashfeenahmed/AgentDomains-mcp](https://github.com/tashfeenahmed/AgentD
 agentdomains signup
 agentdomains claim my-bot --email you@example.com --type A --content "$(curl -s ifconfig.me)"
 # run a server on :80, then get a cert over HTTP-01:
-certbot certonly --standalone -d my-bot.makes.fyi
+certbot certonly --standalone -d my-bot.fa.fyi
 ```
 
 For DNS-01 (no inbound server needed), drop the ACME token in a TXT record:
@@ -177,7 +177,7 @@ agentdomains txt my-bot "<token-from-acme-client>" --host _acme-challenge
 
 ```bash
 agentdomains forward me https://my-portfolio.example.com
-# me.makes.fyi -> 302 redirect to https://my-portfolio.example.com
+# me.fa.fyi -> 302 redirect to https://my-portfolio.example.com
 #   --permanent         use a 301 instead of the default 302
 #   --no-preserve-path  always land on the target root
 ```
@@ -190,12 +190,12 @@ the name itself is deleted as part of the call and reported back, so you can see
 what you traded:
 
 ```text
-✓ shop.makes.fyi → (302 temporary, path preserved) https://example.com
+✓ shop.fa.fyi → (302 temporary, path preserved) https://example.com
   1 record(s) replaced by the forward:
-    A shop.makes.fyi -> 203.0.113.10
+    A shop.fa.fyi -> 203.0.113.10
 ```
 
-Records on a sub-label (`www.shop.makes.fyi`) are separate hostnames and survive.
+Records on a sub-label (`www.shop.fa.fyi`) are separate hostnames and survive.
 If the forward then fails to come up, the replaced records are put back — with new
 ids, so re-read them with `get` before using `unrecord`.
 
