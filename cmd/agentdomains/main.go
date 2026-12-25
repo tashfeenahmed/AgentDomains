@@ -671,7 +671,10 @@ func cmdList(args []string) {
 			return
 		}
 		for _, s := range subs {
-			sd := s.(map[string]any)
+			sd, ok := s.(map[string]any)
+			if !ok {
+				continue
+			}
 			if f, ok := sd["forward"].(map[string]any); ok && f != nil {
 				fmt.Printf("%-32v  forward -> %v\n", sd["fqdn"], f["target"])
 				continue
@@ -718,7 +721,10 @@ func cmdGet(args []string) {
 		}
 		recs, _ := m["records"].([]any)
 		for _, r := range recs {
-			rec := r.(map[string]any)
+			rec, ok := r.(map[string]any)
+			if !ok {
+				continue
+			}
 			// The id is here because `unrecord` needs it, and this is the only
 			// place a caller can read it off.
 			fmt.Printf("  %-6v %v -> %v  (id %v)\n", rec["type"], rec["name"], rec["content"], rec["id"])
@@ -964,13 +970,28 @@ func cmdAccountDelete(args []string) {
 		}
 		failAPI(err)
 	}
-	// The key is dead now; leaving it in the config file only produces 401s.
-	cfg.APIKey, cfg.AccountID = "", ""
-	_ = config.Save(cfg)
+	// Clear the saved key only if it matches the account we just deleted, so
+	// deleting an account via AGENTDOMAINS_API_KEY never wipes a different
+	// saved account (or overwrites the saved api_url with a one-off --api-url).
+	cleared := clearDeletedConfig(cfg.APIKey)
 	out(g, resp, func(m map[string]any) {
-		fmt.Printf("✓ Account %v deleted (%v name(s) removed). The saved API key was cleared.\n",
-			m["account_id"], m["subdomains_deleted"])
+		if cleared {
+			fmt.Printf("✓ Account %v deleted (%v name(s) removed). The saved API key was cleared.\n",
+				m["account_id"], m["subdomains_deleted"])
+		} else {
+			fmt.Printf("✓ Account %v deleted (%v name(s) removed).\n",
+				m["account_id"], m["subdomains_deleted"])
+		}
 	})
+}
+
+func clearDeletedConfig(deletedKey string) bool {
+	disk, ok := config.LoadDisk()
+	if !ok || disk.APIKey == "" || disk.APIKey != deletedKey {
+		return false
+	}
+	disk.APIKey, disk.AccountID = "", ""
+	return config.Save(disk) == nil
 }
 
 // printReplaced reports the address records a forward or proxy displaced. The
