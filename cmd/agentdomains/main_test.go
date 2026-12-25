@@ -126,3 +126,20 @@ func TestNameNotFoundHint(t *testing.T) {
 		}
 	}
 }
+
+func TestParsePreservesArgsAfterTerminator(t *testing.T) {
+	fs, g := newFlagSet("txt")
+	pos := parse(fs, []string{"myapp", "--domain", "fa.fyi", "--", "--first", "-second"})
+	if g.domain != "fa.fyi" {
+		t.Fatalf("domain = %q, want fa.fyi", g.domain)
+	}
+	want := []string{"myapp", "--first", "-second"}
+	if len(pos) != len(want) {
+		t.Fatalf("pos = %v, want %v", pos, want)
+	}
+	for i := range want {
+		if pos[i] != want[i] {
+			t.Errorf("pos[%d] = %q, want %q", i, pos[i], want[i])
+		}
+	}
+}

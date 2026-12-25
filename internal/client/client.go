@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -36,7 +37,12 @@ func New(baseURL, apiKey, version string) *Client {
 		baseURL:   strings.TrimRight(baseURL, "/"),
 		apiKey:    apiKey,
 		userAgent: product + "/" + version,
-		http:      &http.Client{Timeout: 20 * time.Second},
+		http: &http.Client{
+			Timeout: 20 * time.Second,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
 	}
 }
 
@@ -46,9 +52,10 @@ func New(baseURL, apiKey, version string) *Client {
 // worth retrying. Keeping the whole body lets a command say something better
 // than the raw message.
 type APIError struct {
-	Status  int
-	Message string
-	Body    map[string]any
+	Status     int
+	Message    string
+	Body       map[string]any
+	RetryAfter int // seconds parsed from HTTP Retry-After header when numeric
 }
 
 func (e *APIError) Error() string { return e.Message }
@@ -67,7 +74,10 @@ func (e *APIError) Flag(name string) (value, present bool) {
 func (c *Client) Do(method, path string, body any, out any) error {
 	var rdr io.Reader
 	if body != nil {
-		b, _ := json.Marshal(body)
+		b, err := json.Marshal(body)
+		if err != nil {
+			return fmt.Errorf("marshal request body: %w", err)
+		}
 		rdr = bytes.NewReader(b)
 	}
 	req, err := http.NewRequest(method, c.baseURL+path, rdr)
@@ -77,7 +87,9 @@ func (c *Client) Do(method, path string, body any, out any) error {
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
-	req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.Header.Set("User-Agent", c.userAgent)
 
 	resp, err := c.http.Do(req)
@@ -85,10 +97,18 @@ func (c *Client) Do(method, path string, body any, out any) error {
 		return fmt.Errorf("cannot reach AgentDomains API at %s: %w", c.baseURL, err)
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("read response from AgentDomains API: %w", err)
+	}
 
 	if resp.StatusCode >= 300 {
 		apiErr := &APIError{Status: resp.StatusCode, Body: map[string]any{}}
+		if ra := strings.TrimSpace(resp.Header.Get("Retry-After")); ra != "" {
+			if secs, err := strconv.Atoi(ra); err == nil && secs > 0 {
+				apiErr.RetryAfter = secs
+			}
+		}
 		_ = json.Unmarshal(raw, &apiErr.Body)
 		if msg, ok := apiErr.Body["error"].(string); ok && msg != "" {
 			apiErr.Message = msg

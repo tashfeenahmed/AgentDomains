@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"runtime/debug"
@@ -167,6 +168,14 @@ func newFlagSet(name string) (*flag.FlagSet, *globals) {
 // positional each round until only flags remain. Returns the positionals.
 func parse(fs *flag.FlagSet, args []string) []string {
 	var pos []string
+	var afterTerm []string
+	for i, a := range args {
+		if a == "--" {
+			afterTerm = args[i+1:]
+			args = args[:i]
+			break
+		}
+	}
 	for {
 		_ = fs.Parse(args)
 		if fs.NArg() == 0 {
@@ -175,7 +184,7 @@ func parse(fs *flag.FlagSet, args []string) []string {
 		pos = append(pos, fs.Arg(0))
 		args = fs.Args()[1:]
 	}
-	return pos
+	return append(pos, afterTerm...)
 }
 
 // resourcePath builds /v1/subdomains/<label>[?domain=...] for the {label}
@@ -196,9 +205,13 @@ func mustClient(g *globals, needKey bool) (*client.Client, config.Config) {
 	if needKey && cfg.APIKey == "" {
 		fail("no API key found — run `agentdomains signup` first (or set AGENTDOMAINS_API_KEY)")
 	}
+	apiKey := ""
+	if needKey {
+		apiKey = cfg.APIKey
+	}
 	// cliVersion also names the client in the User-Agent, so `agentdomains
 	// version` and what the API sees can never disagree.
-	return client.New(cfg.APIURL, cfg.APIKey, cliVersion()), cfg
+	return client.New(cfg.APIURL, apiKey, cliVersion()), cfg
 }
 
 func fail(msg string) {
@@ -265,8 +278,11 @@ func apiHint(api *client.APIError, notFound string) string {
 			return notFound
 		}
 	case 429:
-		if secs, ok := api.Body["retry_after"].(float64); ok && secs > 0 {
+		if secs, ok := api.Body["retry_after"].(float64); ok && !math.IsNaN(secs) && !math.IsInf(secs, 0) && secs > 0 {
 			return fmt.Sprintf("rate limited — retry in about %d second(s)", int(secs))
+		}
+		if api.RetryAfter > 0 {
+			return fmt.Sprintf("rate limited — retry in about %d second(s)", api.RetryAfter)
 		}
 		return "rate limited — wait a minute before retrying"
 	}
@@ -320,18 +336,30 @@ func out(g *globals, v map[string]any, human func(map[string]any)) {
 
 func cmdSignup(args []string) {
 	fs, g := newFlagSet("signup")
+	force := fs.Bool("force", false, "create a new account and replace any saved API key in ~/.agentdomains/config.json")
 	parse(fs, args)
+	if !*force {
+		if err := guardExistingSignup(config.Load()); err != nil {
+			fail(err.Error())
+		}
+	}
 	c, cfg := mustClient(g, false)
 
 	var resp map[string]any
 	check(c.Do("POST", "/v1/signup", nil, &resp))
 
-	if key, ok := resp["api_key"].(string); ok {
-		cfg.APIKey = key
-		if id, ok := resp["account_id"].(string); ok {
-			cfg.AccountID = id
+	if key, ok := resp["api_key"].(string); ok && key != "" {
+		// Keep default/existing APIURL when a one-off --api flag was passed so a
+		// staging signup does not break subsequent production CLI invocations.
+		saveCfg := cfg
+		if g.apiURL != "" {
+			saveCfg.APIURL = config.Load().APIURL
 		}
-		check(config.Save(cfg))
+		saveCfg.APIKey = key
+		if id, ok := resp["account_id"].(string); ok && id != "" {
+			saveCfg.AccountID = id
+		}
+		check(config.Save(saveCfg))
 	}
 	out(g, resp, func(m map[string]any) {
 		fmt.Println("✓ Account created. API key saved to ~/.agentdomains/config.json")
@@ -346,6 +374,13 @@ func cmdSignup(args []string) {
 			fmt.Printf("\n  Free plan: %s.\n", line)
 		}
 	})
+}
+
+func guardExistingSignup(cfg config.Config) error {
+	if cfg.APIKey != "" {
+		return errors.New("an API key is already configured — signing up again would create a separate empty account and orphan your current names. Run `agentdomains whoami` to inspect it, or pass `--force` to replace it")
+	}
+	return nil
 }
 
 func cmdWhoami(args []string) {
@@ -485,15 +520,18 @@ func checkRetryAfter(err error) (time.Duration, bool) {
 	if !errors.As(err, &api) || api.Status != 429 {
 		return 0, false
 	}
-	secs, _ := api.Body["retry_after"].(float64)
-	if secs <= 0 {
-		secs = 1
+	secs, ok := api.Body["retry_after"].(float64)
+	if !ok || math.IsNaN(secs) || math.IsInf(secs, 0) || secs <= 0 {
+		if api.RetryAfter > 0 {
+			secs = float64(api.RetryAfter)
+		} else {
+			secs = 1
+		}
 	}
-	wait := time.Duration(secs * float64(time.Second))
-	if wait > maxCheckRetryWait {
+	if secs > maxCheckRetryWait.Seconds() {
 		return 0, false
 	}
-	return wait, true
+	return time.Duration(secs * float64(time.Second)), true
 }
 
 // checkVerdict is one availability answer, shaped for output: the server's
@@ -584,6 +622,9 @@ func cmdClaim(args []string) {
 		body["email"] = *email
 	}
 	if *typ != "" {
+		if *content == "" {
+			fail("usage: --type requires --content (e.g. agentdomains claim <label> --type A --content 1.2.3.4)")
+		}
 		body["type"] = *typ
 		body["content"] = *content
 		body["host"] = *host
@@ -659,7 +700,10 @@ func cmdList(args []string) {
 			return
 		}
 		for _, s := range subs {
-			sd := s.(map[string]any)
+			sd, ok := s.(map[string]any)
+			if !ok {
+				continue
+			}
 			if f, ok := sd["forward"].(map[string]any); ok && f != nil {
 				fmt.Printf("%-32v  forward -> %v\n", sd["fqdn"], f["target"])
 				continue
@@ -706,7 +750,10 @@ func cmdGet(args []string) {
 		}
 		recs, _ := m["records"].([]any)
 		for _, r := range recs {
-			rec := r.(map[string]any)
+			rec, ok := r.(map[string]any)
+			if !ok {
+				continue
+			}
 			// The id is here because `unrecord` needs it, and this is the only
 			// place a caller can read it off.
 			fmt.Printf("  %-6v %v -> %v  (id %v)\n", rec["type"], rec["name"], rec["content"], rec["id"])
@@ -952,13 +999,28 @@ func cmdAccountDelete(args []string) {
 		}
 		failAPI(err)
 	}
-	// The key is dead now; leaving it in the config file only produces 401s.
-	cfg.APIKey, cfg.AccountID = "", ""
-	_ = config.Save(cfg)
+	// Clear the saved key only if it matches the account we just deleted, so
+	// deleting an account via AGENTDOMAINS_API_KEY never wipes a different
+	// saved account (or overwrites the saved api_url with a one-off --api-url).
+	cleared := clearDeletedConfig(cfg.APIKey)
 	out(g, resp, func(m map[string]any) {
-		fmt.Printf("✓ Account %v deleted (%v name(s) removed). The saved API key was cleared.\n",
-			m["account_id"], m["subdomains_deleted"])
+		if cleared {
+			fmt.Printf("✓ Account %v deleted (%v name(s) removed). The saved API key was cleared.\n",
+				m["account_id"], m["subdomains_deleted"])
+		} else {
+			fmt.Printf("✓ Account %v deleted (%v name(s) removed).\n",
+				m["account_id"], m["subdomains_deleted"])
+		}
 	})
+}
+
+func clearDeletedConfig(deletedKey string) bool {
+	disk, ok := config.LoadDisk()
+	if !ok || disk.APIKey == "" || disk.APIKey != deletedKey {
+		return false
+	}
+	disk.APIKey, disk.AccountID = "", ""
+	return config.Save(disk) == nil
 }
 
 // printReplaced reports the address records a forward or proxy displaced. The
@@ -1012,7 +1074,7 @@ func quotaText(v any) string {
 // about. Keep this pure — main_test.go pins it.
 func expiryLine(now time.Time, v any) string {
 	secs, ok := v.(float64)
-	if !ok {
+	if !ok || math.IsNaN(secs) || math.IsInf(secs, 0) || secs <= 0 {
 		return ""
 	}
 	d := time.Unix(int64(secs), 0).Sub(now)

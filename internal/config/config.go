@@ -62,6 +62,23 @@ func firstEnv(keys ...string) string {
 	return ""
 }
 
+// LoadDisk reads only the persisted config file without applying env overrides.
+func LoadDisk() (Config, bool) {
+	p, err := path()
+	if err != nil {
+		return Config{}, false
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return Config{}, false
+	}
+	var c Config
+	if err := json.Unmarshal(b, &c); err != nil {
+		return Config{}, false
+	}
+	return c, true
+}
+
 func Save(c Config) error {
 	d, err := dir()
 	if err != nil {
@@ -74,6 +91,39 @@ func Save(c Config) error {
 	if err != nil {
 		return err
 	}
-	b, _ := json.MarshalIndent(c, "", "  ")
-	return os.WriteFile(p, b, 0o600) // contains the API key — keep it private
+	b, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(d, ".config-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(b); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpName, p); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }
