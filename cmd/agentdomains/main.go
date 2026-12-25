@@ -79,7 +79,7 @@ GLOBAL FLAGS
   --json                 Emit raw JSON (ideal for agents/scripts)
   --api-url <url>        Override API endpoint (default: https://api.agentdomains.co)
   --domain <domain>      Which domain to act under: makes.fyi, agentdomains.co or fa.fyi
-                         (default: makes.fyi)
+                         (default for a new name: fa.fyi)
 
 Run "agentdomains <command> -h" for command-specific flags.`
 
@@ -407,7 +407,7 @@ func cmdCheck(args []string) {
 	fs, g := newFlagSet("check")
 	pos := parse(fs, args)
 	if len(pos) < 1 {
-		fail("usage: agentdomains check <label> [label...] [--domain makes.fyi]\n  asks whether each name is free; no API key needed")
+		fail("usage: agentdomains check <label> [label...] [--domain fa.fyi]\n  asks whether each name is free; no API key needed")
 	}
 	// Availability is public: build a client with no key at all, even when one
 	// is configured, so deciding whether a name is free never depends on (or
@@ -573,7 +573,7 @@ func cmdClaim(args []string) {
 	host := fs.String("host", "", "optional sub-label (e.g. www)")
 	pos := parse(fs, args)
 	if len(pos) < 1 {
-		fail("usage: agentdomains claim <label> --email you@example.com [--domain makes.fyi] [--type A --content 1.2.3.4]")
+		fail("usage: agentdomains claim <label> --email you@example.com [--domain fa.fyi] [--type A --content 1.2.3.4]")
 	}
 	c, _ := mustClient(g, true)
 	body := map[string]any{"label": pos[0]}
@@ -687,7 +687,7 @@ func cmdGet(args []string) {
 	fs, g := newFlagSet("get")
 	pos := parse(fs, args)
 	if len(pos) < 1 {
-		fail("usage: agentdomains get <label> [--domain makes.fyi]")
+		fail("usage: agentdomains get <label> [--domain fa.fyi]")
 	}
 	c, _ := mustClient(g, true)
 	var resp map[string]any
@@ -746,7 +746,7 @@ func cmdUnrecord(args []string) {
 	fs, g := newFlagSet("unrecord")
 	pos := parse(fs, args)
 	if len(pos) < 2 {
-		fail("usage: agentdomains unrecord <label> <record-id> [--domain makes.fyi]\n" +
+		fail("usage: agentdomains unrecord <label> <record-id> [--domain fa.fyi]\n" +
 			"  record ids are shown by `agentdomains get <label>`")
 	}
 	c, _ := mustClient(g, true)
@@ -813,7 +813,7 @@ func cmdUnforward(args []string) {
 	fs, g := newFlagSet("unforward")
 	pos := parse(fs, args)
 	if len(pos) < 1 {
-		fail("usage: agentdomains unforward <label> [--domain makes.fyi]")
+		fail("usage: agentdomains unforward <label> [--domain fa.fyi]")
 	}
 	c, _ := mustClient(g, true)
 	var resp map[string]any
@@ -828,7 +828,7 @@ func cmdProxy(args []string) {
 	email := fs.String("email", "", "your email — required if this also claims a new name on an account with no email yet")
 	pos := parse(fs, args)
 	if len(pos) < 2 {
-		fail("usage: agentdomains proxy <label> <origin-host> [--email you@example.com] [--domain makes.fyi]\n" +
+		fail("usage: agentdomains proxy <label> <origin-host> [--email you@example.com] [--domain fa.fyi]\n" +
 			"  e.g. agentdomains proxy shop myapp.fly.dev")
 	}
 	c, _ := mustClient(g, true)
@@ -858,7 +858,7 @@ func cmdUnproxy(args []string) {
 	fs, g := newFlagSet("unproxy")
 	pos := parse(fs, args)
 	if len(pos) < 1 {
-		fail("usage: agentdomains unproxy <label> [--domain makes.fyi]")
+		fail("usage: agentdomains unproxy <label> [--domain fa.fyi]")
 	}
 	c, _ := mustClient(g, true)
 	var resp map[string]any
@@ -903,7 +903,7 @@ func cmdDelete(args []string) {
 	fs, g := newFlagSet("delete")
 	pos := parse(fs, args)
 	if len(pos) < 1 {
-		fail("usage: agentdomains delete <label> [--domain makes.fyi]")
+		fail("usage: agentdomains delete <label> [--domain fa.fyi]")
 	}
 	c, _ := mustClient(g, true)
 	var resp map[string]any
