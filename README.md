@@ -31,7 +31,8 @@ agentdomains claim myapp --email you@example.com --type A --content 203.0.113.10
 # → myapp.makes.fyi now resolves on the public internet ✨
 ```
 
-**Price:** free for up to 10 names, no card, as a 30-day trial. After 30 days the free
+**Price:** a 30-day trial with no card: one name right away, up to 10 when you confirm
+your email. After 30 days the free
 names are released. Pro is $1/month or $10/year for 100 names that are never released
 (`agentdomains upgrade`). See [agentdomains.co/pricing](https://agentdomains.co/pricing).
 Against the alternatives: [agentdomains.co/compare](https://agentdomains.co/compare).
