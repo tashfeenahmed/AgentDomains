@@ -15,7 +15,7 @@ func TestTrialLine(t *testing.T) {
 		want     []string
 	}{
 		{"pro or trial off: silent", nil, nil, nil},
-		{"days left", "2027-01-07T12:00:00Z", float64(30), []string{"30 days left", "7 January 2027", "released"}},
+		{"days left", "2027-01-07T12:00:00Z", float64(30), []string{"30 days left", "7 January 2027", "stop working"}},
 		{"one day", "2027-01-07T12:00:00Z", float64(1), []string{"1 day left", "7 January 2027"}},
 		{"ended", "2027-01-07T12:00:00Z", float64(0), []string{"ended on 7 January 2027", "agentdomains upgrade", "$1/month or $10/year"}},
 		{"no day count", "2027-01-07T12:00:00Z", nil, []string{"ends 7 January 2027"}},
