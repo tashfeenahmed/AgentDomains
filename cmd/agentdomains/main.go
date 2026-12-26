@@ -72,7 +72,7 @@ COMMANDS
                          (free: the total; Pro: daily visits and top countries)
   upgrade                Get AgentDomains Pro: 100 names, never released, priority
                          support ($1/month; --yearly for $10/year). Free is a
-                         30-day trial: after it ends, free names are released.
+                         30-day trial: after it ends, free names stop working.
   billing                Manage Pro: card, invoices, switch monthly/yearly, cancel
   version                Print the CLI version
 
@@ -410,7 +410,7 @@ func cmdWhoami(args []string) {
 			fmt.Printf("plan:           %s\n", plan)
 		}
 		fmt.Printf("email:          %v (verified: %v)\n", orDash(m["email"]), m["email_verified"])
-		if line := expiryLine(time.Now(), m["expires_at"]); line != "" {
+		if line := expiryLine(time.Now(), m["expires_at"], m["email"]); line != "" {
 			fmt.Printf("\n  %s\n", line)
 		}
 		if line := trialLine(m["trial_ends_at"], m["trial_days_left"]); line != "" {
@@ -427,7 +427,10 @@ func cmdWhoami(args []string) {
 			fmt.Printf("support:        %s\n", s)
 		}
 		if u, ok := m["upgrade"].(string); ok && u != "" {
-			fmt.Printf("\n  Need more names? %s  (Pro: 100 names, %s)\n", u, proPrice)
+			if hint := confirmFirstHint(m); hint != "" {
+				fmt.Printf("\n  %s\n", hint)
+			}
+			fmt.Printf("\n  Need more than 10? %s  (Pro: 100 names, %s)\n", u, proPrice)
 		}
 	})
 }
@@ -1081,30 +1084,49 @@ func quotaText(v any) string {
 	return fmt.Sprintf("%v", v)
 }
 
+// confirmFirstHint tells an account that holds one name for want of a confirmed
+// email that confirming is free. whoami used to offer only the paid way out.
+func confirmFirstHint(m map[string]any) string {
+	quota, hasQuota := m["quota"].(float64)
+	max, _ := m["max_subdomains"].(float64)
+	email, _ := m["email"].(string)
+	if verified, _ := m["email_verified"].(bool); verified || !hasQuota || quota >= max || email == "" {
+		return ""
+	}
+	return fmt.Sprintf("Need more names? Open the link we emailed to %s: then you can hold %d, free.", email, int(max))
+}
+
 // expiryLine turns the server's expires_at (unix seconds, present only while
 // an account is provisional) into the line an agent cannot misread: the raw
 // epoch number says nothing about urgency, and a provisional account that
 // never validates loses its names. Returns "" when there is nothing to warn
 // about. Keep this pure — main_test.go pins it.
-func expiryLine(now time.Time, v any) string {
+func expiryLine(now time.Time, v, email any) string {
 	secs, ok := v.(float64)
 	if !ok || math.IsNaN(secs) || math.IsInf(secs, 0) || secs <= 0 {
 		return ""
 	}
+	// With an address on file the thing to do is open the link, not attach one.
+	todo := "agentdomains email you@example.com"
+	if e, ok := email.(string); ok && e != "" {
+		todo = "open the link we emailed to " + e + " (send it again: agentdomains email " + e + ")"
+	}
 	d := time.Unix(int64(secs), 0).Sub(now)
 	if d <= 0 {
-		return "this account is past its validation deadline — validate now or the reaper deletes it and its names: agentdomains email you@example.com"
+		return "this account is past its validation deadline: validate now or it and its names are deleted: " + todo
 	}
-	days := int(d.Hours() / 24)
+	if d < 24*time.Hour {
+		return "⚠ less than 24 hours left to validate this account. After that it and its names are deleted: " + todo + ", or agentdomains upgrade for Pro, which is never deleted"
+	}
+	// Rounded up, like the server's trial_days_left: the two deadlines are often
+	// the same day, and "29 days" next to "30 days" read as two dates.
+	days := int(math.Ceil(d.Hours() / 24))
 	if days >= 7 {
 		// Not urgent yet; still worth one line, because agents do not come back
 		// to a terminal on a calendar.
-		return fmt.Sprintf("provisional account: validate within %d days or it and its names are deleted: agentdomains email you@example.com", days)
+		return fmt.Sprintf("provisional account: validate within %d days or it and its names are deleted: %s", days, todo)
 	}
-	if days >= 1 {
-		return fmt.Sprintf("⚠ %d day(s) left to validate this account — after that it and its names are deleted: agentdomains email you@example.com", days)
-	}
-	return fmt.Sprintf("⚠ less than 24 hours left to validate this account — after that it and its names are deleted: agentdomains email you@example.com (or agentdomains upgrade for Pro, which is never reaped)")
+	return fmt.Sprintf("⚠ %d day(s) left to validate this account. After that it and its names are deleted: %s", days, todo)
 }
 
 // proPrice is how the CLI names Pro's price. The real price lives in Stripe;
@@ -1126,13 +1148,13 @@ func trialLine(endsAt, daysLeft any) string {
 	left, hasLeft := daysLeft.(float64)
 	switch {
 	case hasLeft && left <= 0:
-		return fmt.Sprintf("free trial ended on %s. Free names are released and new claims need Pro. Run agentdomains upgrade (Pro: %s)", date, proPrice)
+		return fmt.Sprintf("free trial ended on %s. Free names stop working and new claims need Pro. Run agentdomains upgrade (Pro: %s)", date, proPrice)
 	case hasLeft && int(left) == 1:
-		return fmt.Sprintf("1 day left in the free trial (ends %s). Then free names are released unless you upgrade", date)
+		return fmt.Sprintf("1 day left in the free trial (ends %s). Then your names stop working unless you upgrade. With a confirmed email they are kept for you for 30 more days", date)
 	case hasLeft:
-		return fmt.Sprintf("%d days left in the free trial (ends %s). Then free names are released unless you upgrade", int(left), date)
+		return fmt.Sprintf("%d days left in the free trial (ends %s). Then your names stop working unless you upgrade. With a confirmed email they are kept for you for 30 more days", int(left), date)
 	}
-	return fmt.Sprintf("free trial ends %s. Then free names are released unless you upgrade", date)
+	return fmt.Sprintf("free trial ends %s. Then your names stop working unless you upgrade. With a confirmed email they are kept for you for 30 more days", date)
 }
 
 func joinAny(items []any) string {

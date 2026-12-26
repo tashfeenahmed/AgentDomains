@@ -32,8 +32,9 @@ agentdomains claim myapp --email you@example.com --type A --content 203.0.113.10
 ```
 
 **Price:** a 30-day trial with no card: one name right away, up to 10 when you confirm
-your email. After 30 days the free
-names are released. Pro is $1/month or $10/year for 100 names that are never released
+your email. After 30 days the
+names stop working. With a confirmed email they are kept for 30 more days, and an upgrade
+puts them back. Pro is $1/month or $10/year for 100 names that are never released
 (`agentdomains upgrade`). See [agentdomains.co/pricing](https://agentdomains.co/pricing).
 Against the alternatives: [agentdomains.co/compare](https://agentdomains.co/compare).
 
@@ -216,7 +217,7 @@ account is gone. Re-claiming a name you already hold is not an error: it prints
 ## How many names
 
 A free account may hold at most **10** names at a time. Free is a 30-day trial: after
-30 days the free names are released. Delete a name you no longer use to free a slot, or
+30 days the names stop working. Delete a name you no longer use to free a slot, or
 upgrade:
 
 ```bash
