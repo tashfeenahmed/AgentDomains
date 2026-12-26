@@ -73,7 +73,7 @@ func TestR3ClientCapturesRetryAfterHeaderAndOmitsContentTypeOnNilBody(t *testing
 func TestR3ExpiryLineIgnoresInvalidTimestamps(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	for _, bad := range []any{0.0, -10.0, math.NaN(), math.Inf(1)} {
-		if got := expiryLine(now, bad); got != "" {
+		if got := expiryLine(now, bad, nil); got != "" {
 			t.Fatalf("expiryLine(%v) = %q, want empty", bad, got)
 		}
 	}

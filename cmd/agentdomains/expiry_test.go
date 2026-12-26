@@ -25,8 +25,8 @@ func TestExpiryLine(t *testing.T) {
 		{"string is not a time", "1790000000", true, nil},
 		{"30 days out, calm wording", in(29 * 24 * time.Hour), false,
 			[]string{"29 days", "agentdomains email", "deleted"}},
-		{"10 days out", in(10*24*time.Hour + time.Hour), false,
-			[]string{"10 days", "agentdomains email"}},
+		{"a part day counts as a day", in(10*24*time.Hour + time.Hour), false,
+			[]string{"11 days", "agentdomains email"}},
 		{"3 days left gets the warning mark", in(3 * 24 * time.Hour), false,
 			[]string{"⚠", "3 day(s)", "agentdomains email"}},
 		{"under a day left names the escape hatch", in(4 * time.Hour), false,
@@ -37,7 +37,7 @@ func TestExpiryLine(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := expiryLine(now, tt.v)
+			got := expiryLine(now, tt.v, nil)
 			if tt.wantEmpty {
 				if got != "" {
 					t.Fatalf("expiryLine = %q, want empty", got)
@@ -53,5 +53,29 @@ func TestExpiryLine(t *testing.T) {
 				t.Errorf("every warning must name the action, got %q", got)
 			}
 		})
+	}
+}
+
+func TestExpiryLineWithEmailOnFile(t *testing.T) {
+	now := time.Date(2026, 12, 26, 18, 0, 0, 0, time.UTC)
+	got := expiryLine(now, float64(now.Add(30*24*time.Hour-time.Minute).Unix()), "a@b.co")
+	for _, s := range []string{"30 days", "open the link we emailed to a@b.co"} {
+		if !strings.Contains(got, s) {
+			t.Errorf("expiryLine = %q, want it to contain %q", got, s)
+		}
+	}
+	if strings.Contains(got, "you@example.com") {
+		t.Errorf("asks for an address it already has: %q", got)
+	}
+}
+
+func TestConfirmFirstHint(t *testing.T) {
+	m := map[string]any{"quota": 1.0, "max_subdomains": 10.0, "email": "a@b.co", "email_verified": false}
+	if got := confirmFirstHint(m); !strings.Contains(got, "a@b.co") || !strings.Contains(got, "10") {
+		t.Errorf("unconfirmed: %q", got)
+	}
+	m["email_verified"] = true
+	if got := confirmFirstHint(m); got != "" {
+		t.Errorf("confirmed account got %q", got)
 	}
 }
