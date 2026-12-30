@@ -47,14 +47,16 @@ USAGE
 COMMANDS
   signup                 Create an account and save the API key locally
   whoami                 Show your account, quota, usage, and available domains
-  email <address>        Attach an email so a human can validate the account
+  email <address>        Attach an email and send its confirmation link (again).
+                         A name goes online only after a person opens the link
   check <label>...       Is a name free? Ask before you claim (no key needed;
                          several labels at once is fine)
   recover-key <email>    Ask for an API-key reset link by email (no key needed)
   claim <label>          Register <label>.<domain> (needs --email the first time;
                          confirm within 30 days or it's deleted). Add
                          --type/--content to point it at something right away —
-                         a claimed name with no record serves nothing.
+                         a claimed name with no record serves nothing. On a new
+                         account the record waits until the email is confirmed.
   list                   List your domains
   get <label>            Show one domain and its records
   record <label>         Add a DNS record to a domain
@@ -384,6 +386,7 @@ func cmdSignup(args []string) {
 		fmt.Printf("  account: %v\n  quota:   %s\n", m["account_id"], q)
 		fmt.Println("\n  This is a PROVISIONAL account. Validate within 30 days to keep it:")
 		fmt.Println("    agentdomains email you@example.com   # then click the link we send")
+		fmt.Println("  You can claim one name now. It goes online after that click.")
 		if line := trialLine(m["trial_ends_at"], m["trial_days"]); line != "" {
 			fmt.Printf("\n  Free plan: %s.\n", line)
 		}
@@ -1093,7 +1096,7 @@ func confirmFirstHint(m map[string]any) string {
 	if verified, _ := m["email_verified"].(bool); verified || !hasQuota || quota >= max || email == "" {
 		return ""
 	}
-	return fmt.Sprintf("Need more names? Open the link we emailed to %s: then you can hold %d, free.", email, int(max))
+	return fmt.Sprintf("Open the link we emailed to %s: your name can go online after that, and you can hold %d, free.", email, int(max))
 }
 
 // expiryLine turns the server's expires_at (unix seconds, present only while

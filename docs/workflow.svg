@@ -50,8 +50,8 @@
   <text x="572" y="139" class="title">point</text>
   <rect x="536" y="158" width="168" height="28" rx="8" fill="#EFFCF5"/>
   <text x="548" y="177" class="code">--type A --content 1.2.3.4</text>
-  <text x="536" y="216" class="desc">Records land at the</text>
-  <text x="536" y="236" class="desc">Cloudflare edge.</text>
+  <text x="536" y="216" class="desc">Once a person opens the</text>
+  <text x="536" y="236" class="desc">link in the email.</text>
 
   <!-- 4: live -->
   <rect x="760" y="100" width="200" height="170" rx="16" fill="#FFFFFF" stroke="#00CC74" stroke-width="2"/>
