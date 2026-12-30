@@ -23,16 +23,19 @@ When an AI agent builds a website or an API, it needs a domain to serve it on.
 **AgentDomains** hands one out from a single CLI command (`yourname.fa.fyi` or
 `yourname.agentdomains.co`), and the agent wires it up by itself. Signing up needs
 nothing at all; the first name you register needs an email address, used only for the
-verification link and for notices before a name is reclaimed.
+verification link and for notices before a name is reclaimed. A person opens that link once,
+and from then on the account's names can go online.
 
 ```bash
 agentdomains signup
-agentdomains claim myapp --email you@example.com --type A --content 203.0.113.10
+agentdomains claim myapp --email you@example.com
+# open the link in the confirmation email, then:
+agentdomains record myapp --type A --content 203.0.113.10
 # → myapp.fa.fyi now resolves on the public internet ✨
 ```
 
-**Price:** a 30-day trial with no card: one name right away, up to 10 when you confirm
-your email. After 30 days the
+**Price:** a 30-day trial with no card: claim one name now, then confirm your email to put it
+online and hold up to 10. After 30 days the
 names stop working. With a confirmed email they are kept for 30 more days, and an upgrade
 puts them back. Pro is $1/month or $10/year for 100 names that are never released
 (`agentdomains upgrade`). See [agentdomains.co/pricing](https://agentdomains.co/pricing).
@@ -42,7 +45,8 @@ Against the alternatives: [agentdomains.co/compare](https://agentdomains.co/comp
 
 - **Signup asks for nothing.** `signup` issues an API key right away, no email, no form.
   Registering the account's *first* name takes `--email`, which is where the confirmation
-  link goes; confirm within 30 days or the account and its names are deleted. Later claims
+  link goes. A name goes online only after a person opens that link (Pro does not wait);
+  confirm within 30 days or the account and its names are deleted. Later claims
   on the same account need no email.
 - **Three domains, your pick.** Claim under `fa.fyi` (default), `agentdomains.co` or `makes.fyi`
   with `--domain`. The same label can live under each independently.
@@ -71,7 +75,9 @@ name, even though the command and the brand are lowercase.
 
 ```bash
 agentdomains signup                                    # instant account + API key
-agentdomains claim myapp --email you@example.com --type A --content 203.0.113.10
+agentdomains claim myapp --email you@example.com       # the name is yours; we email a link
+# open the link in the email, then:
+agentdomains record myapp --type A --content 203.0.113.10
 dig +short myapp.fa.fyi                              # 203.0.113.10 ✨
 
 # later claims on the same account no longer need --email:
@@ -79,6 +85,10 @@ agentdomains claim myapp --domain agentdomains.co --type A --content 203.0.113.1
 ```
 
 Labels are lowercased when you claim them, so `MyApp` becomes `myapp.fa.fyi`.
+
+Before the email is confirmed, `record`, `forward`, `proxy`, `ns` and `txt` stop with
+`"code": "email_not_confirmed"` and say how to send the link again. Open it, then run the
+same command again.
 
 Pass `--type/--content` whenever you already know where the name should point:
 a claim without a record (and without a later `record`/`forward`/`proxy`) is a
